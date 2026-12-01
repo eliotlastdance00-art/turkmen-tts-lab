@@ -95,7 +95,7 @@ def process_derkar_clean(
         records.append(
             {
                 "clip_id": clip_id,
-                "audio_path": str(wav_out),
+                "audio_path": f"wavs/{wav_out.name}",
                 "speaker_id": spk,
                 "duration_sec": round(len(arr) / float(target_sr), 3),
                 "snr_db": round(snr_db, 2),
@@ -110,23 +110,30 @@ def process_rozumov_verified(
     out_wavs: Path,
     norm: TurkmenNormalizer,
     punct: TurkmenPunctuator,
-    max_hours: float = 5.0,
+    max_hours: float = 10.0,
     min_snr_db: float = 18.0,
     target_sr: int = 24000,
     cache_dir: Path = Path("/tmp/rozumov_cache"),
+    subdirs_count: int = 15,
 ) -> List[Dict]:
-    from huggingface_hub import hf_hub_download
+    from huggingface_hub import snapshot_download
 
     cache_dir.mkdir(parents=True, exist_ok=True)
-    meta_csv = Path(
-        hf_hub_download(
+    # Use parallel snapshot_download on verified 000..014 folders (fast, avoids 15k sequential HTTP calls)
+    n_dirs = max(1, min(subdirs_count, 15))
+    patterns = ["data/metadata.csv"] + [f"data/wavs/{i:03d}/*" for i in range(n_dirs)]
+    print(f"Downloading rozumov/TurkmenSpeech verified subdirs (000..{n_dirs - 1:03d})...")
+    snap_dir = Path(
+        snapshot_download(
             repo_id="rozumov/TurkmenSpeech",
-            filename="data/metadata.csv",
             repo_type="dataset",
             local_dir=str(cache_dir),
+            allow_patterns=patterns,
+            max_workers=8,
         )
     )
-    valid_subdirs = tuple(f"wavs/{i:03d}/" for i in range(15))
+    meta_csv = snap_dir / "data" / "metadata.csv"
+    valid_subdirs = tuple(f"wavs/{i:03d}/" for i in range(n_dirs))
     records: List[Dict] = []
     seen_texts: Set[str] = set()
     total_sec = 0.0
@@ -138,6 +145,10 @@ def process_rozumov_verified(
                 break
             rel_audio = row["audio"]
             if not rel_audio.startswith(valid_subdirs):
+                continue
+
+            wav_local = snap_dir / "data" / rel_audio
+            if not wav_local.exists():
                 continue
 
             dur = float(row["duration"])
@@ -158,16 +169,9 @@ def process_rozumov_verified(
                 continue
 
             try:
-                wav_local = hf_hub_download(
-                    repo_id="rozumov/TurkmenSpeech",
-                    filename=f"data/{rel_audio}",
-                    repo_type="dataset",
-                    local_dir=str(cache_dir),
-                )
+                arr, sr = sf.read(str(wav_local), dtype="float32")
             except Exception:
                 continue
-
-            arr, sr = sf.read(wav_local, dtype="float32")
             if arr.ndim > 1:
                 arr = arr.mean(axis=1)
             snr_db, clip_ratio, _ = compute_audio_metrics(arr, sr)
@@ -190,7 +194,7 @@ def process_rozumov_verified(
             records.append(
                 {
                     "clip_id": clip_id,
-                    "audio_path": str(wav_out),
+                    "audio_path": f"wavs/{wav_out.name}",
                     "speaker_id": spk,
                     "duration_sec": round(final_dur, 3),
                     "snr_db": round(snr_db, 2),
