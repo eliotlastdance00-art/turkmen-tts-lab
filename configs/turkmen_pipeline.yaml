@@ -1,0 +1,83 @@
+project:
+  name: turkmen-tts-lab
+  language: tk
+  iso_639_3: tuk
+  target_sample_rate: 24000
+  channels: 1
+
+datasets:
+  huggingface:
+    - id: mamed0v/TurkmenSpeech
+      hours: 251.8
+      license: CC-BY-NC-4.0
+      role: stage1_read_broadcast
+      gated: false
+    - id: rozumov/TurkmenSpeech
+      hours: 251.8
+      license: CC-BY-NC-4.0
+      role: mirror_turkmen_speech
+      gated: false
+    - id: derkar00/turkmen-conversational-speech
+      hours: 28.9
+      license: Non-commercial research
+      role: stage1_conversational
+      gated: true
+    - id: TalTechNLP/voxlingua107_wds
+      subset: tk
+      hours: 85.0
+      license: CC-BY-4.0
+      role: pseudo_label_youtube
+      gated: false
+    - id: instinct1912/multilingual-tts-selected-speech
+      subset: turkmen
+      license: Gated
+      role: supplemental_tts
+      gated: true
+  kaggle:
+    - id: derkarhanak/turkmen-tts-dataset-16k
+      hours: 0.4
+      role: smoke_test_single_speaker
+  common_voice:
+    - version: "27.0"
+      language: tk
+      hours: 7.79
+      license: CC0-1.0
+      role: clean_multispeaker_eval_and_seed
+
+asr_verifiers:
+  primary_read: Pirnazar/whisper-large-v3-turbo-turkmen-ct2
+  primary_conv: Pirnazar/whisper-large-v3-turbo-turkmen-conversational-ct2
+  secondary_crosscheck: derkar00/whisper-small-turkmen-ct2
+  max_inter_asr_cer: 0.08
+
+audio_qc:
+  min_duration_sec: 2.0
+  max_duration_sec: 15.0
+  min_speech_ratio: 0.70
+  max_clipping_ratio: 0.001
+  min_snr_db_stage1: 15.0
+  min_snr_db_stage2: 25.0
+  min_chars_per_sec: 6.0
+  max_chars_per_sec: 24.0
+  speaker_clustering_cosine_threshold: 0.72
+  min_clips_per_speaker: 20
+
+benchmark_models:
+  - name: mms_tts_tuk_baseline
+    hf_id: facebook/mms-tts-tuk-script_latin
+    type: vits
+    vram_gb: 2
+  - name: chatterbox_multilingual
+    type: ar_flow_lora
+    vram_gb: 16
+    lora_r: 32
+    lora_alpha: 64
+  - name: qwen3_tts_0.6b
+    hf_id: Qwen/Qwen3-TTS-12Hz-0.6B-Base
+    type: codec_ar_lora
+    vram_gb: 12
+    lr: 2.0e-5
+  - name: f5_tts_base
+    type: flow_matching
+    vram_gb: 16
+    lr: 1.0e-5

@@ -1,0 +1,9 @@
+[project]
+name = "turkmen-tts-lab"
+version = "0.1.0"
+description = "Advanced Turkmen TTS research, data curation, benchmarking, and Kaggle fine-tuning."
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
