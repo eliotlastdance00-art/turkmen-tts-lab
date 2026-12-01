@@ -7,36 +7,41 @@ project:
 
 datasets:
   huggingface:
-    - id: mamed0v/TurkmenSpeech
-      hours: 251.8
+    - id: rozumov/TurkmenSpeech
+      verified_available_wavs: 15000
+      verified_subdirs: "data/wavs/000..014"
+      approx_hours_available: 31.0
       license: CC-BY-NC-4.0
       role: stage1_read_broadcast
       gated: false
-    - id: rozumov/TurkmenSpeech
-      hours: 251.8
-      license: CC-BY-NC-4.0
-      role: mirror_turkmen_speech
+      notes: "metadata.csv lists 119,847 rows, but only 15,000 WAVs (000..014) are uploaded; 0 punctuation."
+    - id: derkar00/turkmen-tts-clean
+      rows: 732
+      speakers: 2
+      approx_hours_available: 1.1
+      license: CC0-1.0
+      role: stage2_punctuated_seed_and_eval
+      gated: false
+      notes: "Human-validated Common Voice clips with full Turkmen punctuation & capitalization."
+    - id: TalTechNLP/voxlingua107_wds
+      subset: train/tk
+      shards: 59
+      hours: 81.8
+      license: CC-BY-4.0
+      role: pseudo_label_youtube
       gated: false
     - id: derkar00/turkmen-conversational-speech
       hours: 28.9
       license: Non-commercial research
       role: stage1_conversational
       gated: true
-    - id: TalTechNLP/voxlingua107_wds
-      subset: tk
-      hours: 85.0
-      license: CC-BY-4.0
-      role: pseudo_label_youtube
-      gated: false
-    - id: instinct1912/multilingual-tts-selected-speech
-      subset: turkmen
-      license: Gated
-      role: supplemental_tts
-      gated: true
   kaggle:
     - id: derkarhanak/turkmen-tts-dataset-16k
-      hours: 0.4
+      clips: 330
+      hours: 0.40
+      snr_median_db: 41.9
       role: smoke_test_single_speaker
+      notes: "Clean SNR, unpunctuated colloquial text, band-limited >=4kHz."
   common_voice:
     - version: "27.0"
       language: tk
@@ -55,12 +60,18 @@ audio_qc:
   max_duration_sec: 15.0
   min_speech_ratio: 0.70
   max_clipping_ratio: 0.001
-  min_snr_db_stage1: 15.0
+  min_snr_db_stage1: 16.0
   min_snr_db_stage2: 25.0
   min_chars_per_sec: 6.0
-  max_chars_per_sec: 24.0
+  max_chars_per_sec: 22.0
   speaker_clustering_cosine_threshold: 0.72
   min_clips_per_speaker: 20
+
+kaggle_budget:
+  weekly_gpu_hours: 30
+  week1_benchmark_gpu_hours: 18
+  week2_stage1_gpu_hours: 24
+  week3_stage2_realism_gpu_hours: 16
 
 benchmark_models:
   - name: mms_tts_tuk_baseline
@@ -68,6 +79,7 @@ benchmark_models:
     type: vits
     vram_gb: 2
   - name: chatterbox_multilingual
+    hf_id: ResembleAI/chatterbox
     type: ar_flow_lora
     vram_gb: 16
     lora_r: 32
