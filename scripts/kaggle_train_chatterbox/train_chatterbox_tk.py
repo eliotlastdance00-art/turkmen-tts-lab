@@ -20,9 +20,11 @@ import pandas as pd
 
 
 def install_deps() -> None:
+    # Remove Kaggle's older torchao (0.10.0) that conflicts with modern peft's dispatch_torchao check
+    subprocess.run([sys.executable, "-m", "pip", "uninstall", "-y", "torchao"], check=False)
     # Keep Kaggle's native CUDA torch/torchaudio; install chatterbox dependencies cleanly
     pkgs = [
-        "peft>=0.13.0",
+        "peft>=0.13.0,<0.18.0",
         "conformer>=0.3.2",
         "diffusers>=0.29.0",
         "resemble-perth>=1.0.1",
