@@ -67,13 +67,11 @@ def main() -> None:
     from src.text.turkmen_normalizer import TurkmenNormalizer
     from src.text.turkmen_punctuator import TurkmenPunctuator
 
-    candidates = [
-        Path("/kaggle/input/tk-tts-yt-audiobooks-cpu"),
-        Path("/kaggle/input/kernels/eliotalderson00/tk-tts-yt-audiobooks-cpu"),
-    ]
-    data_in = next((c for c in candidates if c.exists()), None)
-    if data_in is None:
-        raise FileNotFoundError("Missing tk-tts-yt-audiobooks-cpu input mount")
+    tar_matches = list(Path("/kaggle/input").rglob("tk_yt_audiobooks_24k.tar.gz"))
+    if not tar_matches:
+        raise FileNotFoundError("Missing tk_yt_audiobooks_24k.tar.gz under /kaggle/input")
+    data_in = tar_matches[0].parent
+    print(f"Located YouTube 24kHz corpus at: {data_in}")
 
     extract_root = Path("/tmp/yt_extract")
     rows = extract_yt_corpus(data_in, extract_root)

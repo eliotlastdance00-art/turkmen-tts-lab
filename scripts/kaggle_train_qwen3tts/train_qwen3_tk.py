@@ -90,13 +90,11 @@ def main() -> None:
     subprocess.run(["git", "clone", "https://github.com/eliotlastdance00-art/turkmen-tts-lab.git", str(tk_repo)], check=True)
     subprocess.run(["git", "clone", "https://github.com/QwenLM/Qwen3-TTS.git", str(qwen_repo)], check=True)
 
-    candidates = [
-        Path("/kaggle/input/tk-tts-data-prep-cpu"),
-        Path("/kaggle/input/kernels/eliotalderson00/tk-tts-data-prep-cpu"),
-    ]
-    data_in = next((c for c in candidates if c.exists()), None)
-    if data_in is None:
-        raise FileNotFoundError("Could not find mounted tk-tts-data-prep-cpu dataset in /kaggle/input")
+    tar_matches = list(Path("/kaggle/input").rglob("tk_clean_wavs_24k.tar.gz"))
+    if not tar_matches:
+        raise FileNotFoundError("Could not find tk_clean_wavs_24k.tar.gz under /kaggle/input")
+    data_in = tar_matches[0].parent
+    print(f"Located prep corpus at: {data_in}")
 
     ds_root = Path("/tmp/qwen_dataset")
     raw_jsonl, _ = prepare_qwen_jsonl(data_in, ds_root)
