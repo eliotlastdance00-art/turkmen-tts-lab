@@ -116,92 +116,125 @@ def process_rozumov_verified(
     cache_dir: Path = Path("/tmp/rozumov_cache"),
     subdirs_count: int = 15,
 ) -> List[Dict]:
-    from huggingface_hub import snapshot_download
+    import os
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    from huggingface_hub import hf_hub_download
 
+    os.environ["HF_HUB_DISABLE_XET"] = "1"
     cache_dir.mkdir(parents=True, exist_ok=True)
-    # Use parallel snapshot_download on verified 000..014 folders (fast, avoids 15k sequential HTTP calls)
     n_dirs = max(1, min(subdirs_count, 15))
-    patterns = ["data/metadata.csv"] + [f"data/wavs/{i:03d}/*" for i in range(n_dirs)]
-    print(f"Downloading rozumov/TurkmenSpeech verified subdirs (000..{n_dirs - 1:03d})...")
-    snap_dir = Path(
-        snapshot_download(
+    meta_csv = Path(
+        hf_hub_download(
             repo_id="rozumov/TurkmenSpeech",
+            filename="data/metadata.csv",
             repo_type="dataset",
             local_dir=str(cache_dir),
-            allow_patterns=patterns,
-            max_workers=8,
         )
     )
-    meta_csv = snap_dir / "data" / "metadata.csv"
     valid_subdirs = tuple(f"wavs/{i:03d}/" for i in range(n_dirs))
-    records: List[Dict] = []
+
+    # Fetch exact existing filenames in 000..014 via HF tree API so we never waste requests on 404s
+    existing_rel_paths: Set[str] = set()
+    for i in range(n_dirs):
+        tree_url = f"https://huggingface.co/api/datasets/rozumov/TurkmenSpeech/tree/main/data/wavs/{i:03d}"
+        try:
+            req = urllib.request.Request(tree_url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                for entry in json.loads(resp.read().decode("utf-8")):
+                    p = entry.get("path", "")
+                    if p.startswith("data/"):
+                        existing_rel_paths.add(p[len("data/"):])
+        except Exception:
+            continue
+    print(f"Discovered {len(existing_rel_paths)} existing WAV files on HF across 000..{n_dirs - 1:03d}")
+
+    # Pre-filter metadata rows BEFORE downloading any audio
+    candidates: List[Dict] = []
     seen_texts: Set[str] = set()
-    total_sec = 0.0
-    max_sec = max_hours * 3600.0
+    est_sec = 0.0
+    # Over-collect candidate list (2.2x target) to account for SNR rejections
+    candidate_budget_sec = max_hours * 3600.0 * 2.2
 
     with meta_csv.open(encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            if total_sec >= max_sec:
+            if est_sec >= candidate_budget_sec:
                 break
             rel_audio = row["audio"]
+            if existing_rel_paths and rel_audio not in existing_rel_paths:
+                continue
             if not rel_audio.startswith(valid_subdirs):
                 continue
-
-            wav_local = snap_dir / "data" / rel_audio
-            if not wav_local.exists():
-                continue
-
             dur = float(row["duration"])
             if not (2.5 <= dur <= 12.0):
                 continue
-
             raw_txt = (row.get("text") or "").strip()
             if not raw_txt:
                 continue
             cps = len(raw_txt) / dur
             if not (7.0 <= cps <= 22.0):
                 continue
-
-            # Restore punctuation + normalize
             txt = punct.restore(norm.normalize_for_tts(raw_txt))
             key = norm.normalize_for_asr(txt)
             if len(key) < 12 or key in seen_texts:
                 continue
+            seen_texts.add(key)
+            candidates.append({"row": row, "txt": txt})
+            est_sec += dur
 
-            try:
-                arr, sr = sf.read(str(wav_local), dtype="float32")
-            except Exception:
-                continue
+    print(f"Pre-filtered {len(candidates)} rozumov candidates (~{est_sec/3600:.2f}h) -> downloading in parallel...")
+
+    def _fetch_and_check(item: Dict) -> Dict | None:
+        row = item["row"]
+        rel_audio = row["audio"]
+        try:
+            wav_local = hf_hub_download(
+                repo_id="rozumov/TurkmenSpeech",
+                filename=f"data/{rel_audio}",
+                repo_type="dataset",
+                local_dir=str(cache_dir),
+            )
+            arr, sr = sf.read(wav_local, dtype="float32")
             if arr.ndim > 1:
                 arr = arr.mean(axis=1)
             snr_db, clip_ratio, _ = compute_audio_metrics(arr, sr)
             if snr_db < min_snr_db or clip_ratio > 0.001:
-                continue
-
-            seen_texts.add(key)
+                return None
             if sr != target_sr:
                 arr = librosa.resample(arr, orig_sr=sr, target_sr=target_sr)
             arr = pad_and_peak_normalize(arr, target_sr, pad_ms=150)
-
             yt_id = extract_youtube_id(row.get("source", ""))
             spk = f"yt_{yt_id}"
             clip_id = f"tierB_{row['id']}"
             wav_out = out_wavs / f"{clip_id}.wav"
             sf.write(str(wav_out), arr, target_sr, subtype="PCM_16")
-
             final_dur = len(arr) / float(target_sr)
-            total_sec += final_dur
-            records.append(
-                {
-                    "clip_id": clip_id,
-                    "audio_path": f"wavs/{wav_out.name}",
-                    "speaker_id": spk,
-                    "duration_sec": round(final_dur, 3),
-                    "snr_db": round(snr_db, 2),
-                    "tier": "tierB_read_16k",
-                    "text": txt,
-                }
-            )
+            return {
+                "clip_id": clip_id,
+                "audio_path": f"wavs/{wav_out.name}",
+                "speaker_id": spk,
+                "duration_sec": round(final_dur, 3),
+                "snr_db": round(snr_db, 2),
+                "tier": "tierB_read_16k",
+                "text": item["txt"],
+            }
+        except Exception:
+            return None
+
+    records: List[Dict] = []
+    total_sec = 0.0
+    max_sec = max_hours * 3600.0
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        futures = [pool.submit(_fetch_and_check, c) for c in candidates]
+        for fut in as_completed(futures):
+            rec = fut.result()
+            if rec is None:
+                continue
+            records.append(rec)
+            total_sec += rec["duration_sec"]
+            if total_sec >= max_sec:
+                for p in futures:
+                    p.cancel()
+                break
     return records
 
 
