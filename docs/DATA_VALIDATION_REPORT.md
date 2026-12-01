@@ -55,3 +55,19 @@ Inspected **all 330 WAV files**:
    - Run a lightweight punctuation restoration pass (or keep `derkar00/turkmen-tts-clean` as punctuation-rich anchor) so the TTS learns natural pauses and question inflection.
 3. **Collect Native 24 kHz+ Studio Data for Stage 2:**
    - Do **not** rely solely on 16 kHz band-limited audio for final voice realism; harvest native 24 kHz / 48 kHz YouTube audiobooks/podcasts (`SNR >= 25 dB`, `DNSMOS OVRL >= 3.2`).
+
+---
+
+## 5. Completed CPU Corpus Builds (`0.00` Kaggle GPU Hours)
+
+1. **`eliotalderson00/tk-tts-data-prep-cpu` v2 (Labeled Benchmark Corpus — Issue #2, CLOSED):**
+   - **3,409 clips (`6.168 hours`, `0.84 GB`)**, 24 kHz mono PCM16, 150 ms breath/pause padding, median SNR **`23.73 dB`**.
+   - Splits: `3,239 train / 170 val` across `68` speakers/sources (`724` Tier A `derkar00` + `2,685` Tier B `rozumov 000..014` with punctuation restored).
+2. **`eliotalderson00/tk-tts-yt-audiobooks-cpu` v1 (Native 24 kHz Studio Audiobooks — Issue #3, CLOSED):**
+   - Harvested **9/10** curated Turkmen YouTube audiobooks (`yt-dlp` -> 24 kHz mono -> Silero VAD -> acoustic QC).
+   - **11,812 total clips (`16.345 hours`, `2.15 GB`)**; **`11,602 clips (16.151 hours)`** pass `passed_qc & SNR >= 18 dB` with **median SNR `32.21 dB`**, `0.0` median clipping:
+     - **Setdar Abdyýew** (`xmdHL11xHdw`, `UOwbsF_i8xg`, `NS2wlILQSLQ`): `9,146` clips (`13.541 hours`)
+     - **Batyr Çaryýew** (`4jFaStJ-e3I`, `89jXY4GPJq4`, `eR-PeR6rlyY`, `7G-MGumfkH0`, `SSSl-mzrHJs`): `2,445` clips (`2.601 hours`)
+     - **MilliMiras** (`nU29uOIwzAs`): `11` clips (`0.009 hours`)
+   - Combined 24 kHz clean pool ready on Kaggle: **`22.32 hours` (`15,011` clean clips)** at **`0.00` GPU hours** spent on data prep.
+
