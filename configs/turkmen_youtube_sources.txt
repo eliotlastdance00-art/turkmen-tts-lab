@@ -1,0 +1,22 @@
+# Curated Native 24kHz+ Turkmen Speech Sources (YouTube Audiobooks, Ertekiler & Podcasts)
+# Format: URL | speaker_hint | gender | genre | notes
+# Keep singing/music channels OUT of this file! Only clean spoken narration / dialogue.
+
+# --- Professional Turkmen Audiobook Narrators (Stage 2 Studio Goldmine!) ---
+# Batyr Çaryýew (Türkmenistanyň at gazanan artisti) — Allaguly Nursähedow stories
+https://www.youtube.com/watch?v=7G-MGumfkH0
+https://www.youtube.com/watch?v=eR-PeR6rlyY
+https://www.youtube.com/watch?v=SSSl-mzrHJs
+https://www.youtube.com/watch?v=89jXY4GPJq4
+https://www.youtube.com/watch?v=4jFaStJ-e3I
+
+# Setdar Abdyýew — Classic Turkmen & World Literature Audiobooks
+https://www.youtube.com/watch?v=xmdHL11xHdw
+https://www.youtube.com/watch?v=UOwbsF_i8xg
+https://www.youtube.com/watch?v=NS2wlILQSLQ
+
+# Gülälek Hezretgulyýewa — Female Turkmen Folktales (Ertekiler)
+https://www.youtube.com/watch?v=S6-IHduIxAI
+
+# MilliMiras — Turkmen Children Stories
+https://www.youtube.com/watch?v=nU29uOIwzAs
