@@ -109,11 +109,22 @@ def run_benchmark(
         sr = synth_fn(tts_text, out_wav)
         synth_sec = time.perf_counter() - t0
 
-        audio, _ = sf.read(str(out_wav))
+        audio, _ = sf.read(str(out_wav), dtype="float32")
+        if audio.ndim > 1:
+            audio = audio.mean(axis=1)
         audio_sec = len(audio) / float(sr)
         rtf = synth_sec / max(audio_sec, 1e-6)
 
-        segs, _ = asr.transcribe(str(out_wav), language="tk", beam_size=5)
+        # Pass 16 kHz numpy waveform directly to faster-whisper (avoids PyAV version conflicts)
+        if sr != 16000:
+            from scipy.signal import resample_poly
+            from math import gcd
+            g = gcd(16000, int(sr))
+            audio_16k = resample_poly(audio, 16000 // g, int(sr) // g).astype(np.float32)
+        else:
+            audio_16k = audio
+
+        segs, _ = asr.transcribe(audio_16k, language="tk", beam_size=5)
         hyp_raw = " ".join(s.text.strip() for s in segs).strip()
         hyp_asr = norm.normalize_for_asr(hyp_raw)
 

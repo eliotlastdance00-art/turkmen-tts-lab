@@ -174,10 +174,20 @@ def transcribe_and_crosscheck(
         if not clip.passed_qc:
             continue
 
-        segs1, _ = m_primary.transcribe(clip.audio_path, language="tk", beam_size=5)
+        from math import gcd
+        from scipy.signal import resample_poly
+
+        arr, sr = sf.read(clip.audio_path, dtype="float32")
+        if arr.ndim > 1:
+            arr = arr.mean(axis=1)
+        if sr != 16000:
+            g = gcd(16000, int(sr))
+            arr = resample_poly(arr, 16000 // g, int(sr) // g).astype(np.float32)
+
+        segs1, _ = m_primary.transcribe(arr, language="tk", beam_size=5)
         raw1 = " ".join(s.text.strip() for s in segs1).strip()
 
-        segs2, _ = m_secondary.transcribe(clip.audio_path, language="tk", beam_size=3)
+        segs2, _ = m_secondary.transcribe(arr, language="tk", beam_size=3)
         raw2 = " ".join(s.text.strip() for s in segs2).strip()
 
         n1 = norm.normalize_for_asr(raw1)
