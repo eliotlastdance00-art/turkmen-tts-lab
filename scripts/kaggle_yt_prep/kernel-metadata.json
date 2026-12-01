@@ -1,0 +1,14 @@
+{
+  "id": "eliotalderson00/tk-tts-yt-audiobooks-cpu",
+  "title": "tk-tts-yt-audiobooks-cpu",
+  "code_file": "harvest_yt_audiobooks.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": "true",
+  "enable_gpu": "false",
+  "enable_tpu": "false",
+  "enable_internet": "true",
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": []
+}
