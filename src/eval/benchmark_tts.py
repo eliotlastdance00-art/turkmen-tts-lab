@@ -82,6 +82,46 @@ def synthesize_mms_baseline(text: str, out_wav: Path, model_id: str = "facebook/
     return sr
 
 
+def _transcribe_tk(asr_model_id: str, audio_16k: np.ndarray, device: str, cache: dict) -> str:
+    """Transcribe 16kHz float32 audio using faster-whisper with automatic transformers fallback."""
+    if "backend" not in cache:
+        import torch
+
+        use_cuda = device == "cuda" or (device == "auto" and torch.cuda.is_available())
+        if use_cuda:
+            try:
+                from faster_whisper import WhisperModel
+
+                m = WhisperModel(asr_model_id, device="cuda", compute_type="float16")
+                # Probe encode on 0.5s silence to catch missing libcublas.so.12 early
+                list(m.transcribe(np.zeros(8000, dtype=np.float32), language="tk")[0])
+                cache["backend"] = ("ct2", m)
+            except Exception as exc:
+                print(f"[ASR] CUDA faster-whisper unavailable ({exc}); using transformers Whisper on GPU/CPU.")
+                from transformers import pipeline
+
+                hf_id = asr_model_id[:-4] if asr_model_id.endswith("-ct2") else asr_model_id
+                pipe = pipeline(
+                    "automatic-speech-recognition",
+                    model=hf_id,
+                    device=0 if torch.cuda.is_available() else -1,
+                    torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
+                )
+                cache["backend"] = ("hf", pipe)
+        else:
+            from faster_whisper import WhisperModel
+
+            m = WhisperModel(asr_model_id, device="cpu", compute_type="int8")
+            cache["backend"] = ("ct2", m)
+
+    kind, engine = cache["backend"]
+    if kind == "ct2":
+        segs, _ = engine.transcribe(audio_16k, language="tk", beam_size=5)
+        return " ".join(s.text.strip() for s in segs).strip()
+    out = engine({"raw": audio_16k, "sampling_rate": 16000}, generate_kwargs={"language": "turkmen", "task": "transcribe"})
+    return str(out.get("text", "")).strip()
+
+
 def run_benchmark(
     backend_name: str,
     synth_fn: Callable[[str, Path], int],
@@ -89,15 +129,12 @@ def run_benchmark(
     asr_model_id: str = "Pirnazar/whisper-large-v3-turbo-turkmen-ct2",
     device: str = "auto",
 ) -> Dict[str, object]:
-    from faster_whisper import WhisperModel
     from jiwer import cer, wer
 
     norm = TurkmenNormalizer()
     wav_dir = out_dir / backend_name / "wavs"
     wav_dir.mkdir(parents=True, exist_ok=True)
-
-    compute_type = "float16" if device == "cuda" else "int8"
-    asr = WhisperModel(asr_model_id, device=device, compute_type=compute_type)
+    asr_cache: dict = {}
 
     results: List[EvalSampleResult] = []
     for item in GOLDEN_EVAL_SENTENCES:
@@ -115,17 +152,16 @@ def run_benchmark(
         audio_sec = len(audio) / float(sr)
         rtf = synth_sec / max(audio_sec, 1e-6)
 
-        # Pass 16 kHz numpy waveform directly to faster-whisper (avoids PyAV version conflicts)
         if sr != 16000:
-            from scipy.signal import resample_poly
             from math import gcd
+            from scipy.signal import resample_poly
+
             g = gcd(16000, int(sr))
             audio_16k = resample_poly(audio, 16000 // g, int(sr) // g).astype(np.float32)
         else:
             audio_16k = audio
 
-        segs, _ = asr.transcribe(audio_16k, language="tk", beam_size=5)
-        hyp_raw = " ".join(s.text.strip() for s in segs).strip()
+        hyp_raw = _transcribe_tk(asr_model_id, audio_16k, device, asr_cache)
         hyp_asr = norm.normalize_for_asr(hyp_raw)
 
         c_err = float(cer(ref_asr, hyp_asr)) if hyp_asr else 1.0
