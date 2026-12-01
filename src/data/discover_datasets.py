@@ -1,4 +1,4 @@
-"""Stream-inspect and audit Turkmen speech datasets on Hugging Face without full downloads.
+"""Stream-inspect and audit verified Turkmen speech datasets on Hugging Face.
 
 Usage:
     python -m src.data.discover_datasets --preview-samples 3
@@ -11,7 +11,7 @@ import os
 from typing import Any, Dict, List
 
 DEFAULT_DATASETS: List[Dict[str, Any]] = [
-    {"id": "mamed0v/TurkmenSpeech", "config": None, "split": "train", "gated": False},
+    {"id": "derkar00/turkmen-tts-clean", "config": None, "split": "train", "gated": False},
     {"id": "rozumov/TurkmenSpeech", "config": None, "split": "train", "gated": False},
     {"id": "derkar00/turkmen-conversational-speech", "config": "taze_youtube", "split": "train", "gated": True},
     {"id": "TalTechNLP/voxlingua107_wds", "config": "tk", "split": "train", "gated": False},
@@ -41,7 +41,7 @@ def inspect_hf_dataset(ds_id: str, config: str | None, split: str, preview_sampl
                 break
             summary = {}
             for k, v in row.items():
-                if k == "audio" and isinstance(v, dict):
+                if k in ("audio", "path") and isinstance(v, dict):
                     arr = v.get("array")
                     sr = v.get("sampling_rate")
                     dur = round(len(arr) / sr, 2) if arr is not None and sr else None
