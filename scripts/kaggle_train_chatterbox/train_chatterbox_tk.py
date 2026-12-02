@@ -132,12 +132,22 @@ class TrainConfig:
 '''
     cfg_path.write_text(cfg_code, encoding="utf-8")
 
-    # Patch train.py for Kaggle T4/P100 compatibility (fp16 instead of bf16, no tensorboard requirement)
+    # Patch train.py for Kaggle T4/P100 + transformers 5.x compatibility
     train_py = cb_dir / "train.py"
     txt = train_py.read_text(encoding="utf-8")
     txt = txt.replace('report_to=["tensorboard"]', "report_to=[]")
     txt = txt.replace("fp16=False,\n        bf16=True,", "fp16=True,\n        bf16=False,")
+    txt = txt.replace("gradient_checkpointing=True,", "gradient_checkpointing=False,")
     train_py.write_text(txt, encoding="utf-8")
+
+    # Patch ChatterboxTrainerWrapper.gradient_checkpointing_enable to accept transformers 5.x kwargs
+    model_py = cb_dir / "src" / "model.py"
+    mtxt = model_py.read_text(encoding="utf-8")
+    mtxt = mtxt.replace(
+        "def gradient_checkpointing_enable(self, gradient_checkpointing_kwargs=None):",
+        "def gradient_checkpointing_enable(self, gradient_checkpointing_kwargs=None, **kwargs):",
+    )
+    model_py.write_text(mtxt, encoding="utf-8")
 
 
 def main() -> None:
@@ -185,7 +195,7 @@ def main() -> None:
     t3_cfg.text_tokens_dict_size = 2454
     t3_cfg.use_cache = True
     new_t3 = resize_and_load_t3_weights(T3(hp=t3_cfg), base.t3.state_dict())
-    base.t3 = PeftModel.from_pretrained(new_t3, str(out_dir / "new_lang_adapter"), is_trainable=False)
+    base.t3 = PeftModel.from_pretrained(new_t3, str(out_dir / "new_lang_adapter"), is_trainable=False).merge_and_unload()
     base.t3.to(device).eval()
     base.s3gen.to(device).eval()
     base.ve.to(device).eval()
