@@ -73,9 +73,9 @@ def prepare_qwen_jsonl(data_in: Path, ds_root: Path) -> tuple[Path, Path]:
 
 def patch_sft_script(sft_path: Path) -> None:
     txt = sft_path.read_text(encoding="utf-8")
-    # 1. Kaggle T4/P100 fp16 + sdpa compatibility
-    txt = txt.replace('mixed_precision="bf16", log_with="tensorboard"', 'mixed_precision="fp16"')
-    txt = txt.replace("torch_dtype=torch.bfloat16", "torch_dtype=torch.float16")
+    # 1. Kaggle T4/P100 safe fp32 (avoids Qwen3 fp16 NaN overflow & GradScaler error) + sdpa
+    txt = txt.replace('gradient_accumulation_steps=4, mixed_precision="bf16", log_with="tensorboard"', 'gradient_accumulation_steps=8, mixed_precision="no"')
+    txt = txt.replace("torch_dtype=torch.bfloat16", "torch_dtype=torch.float32")
     txt = txt.replace('attn_implementation="flash_attention_2"', 'attn_implementation="sdpa"')
 
     # 2. Qwen3-TTS 0.6B-Base text_projection (2048 -> 1024) before adding to codec_embedding
@@ -183,7 +183,7 @@ def main() -> None:
             "--train_jsonl",
             str(codes_jsonl),
             "--batch_size",
-            "2",
+            "1",
             "--lr",
             "2e-6",
             "--num_epochs",
@@ -210,7 +210,7 @@ def main() -> None:
     tts = Qwen3TTSModel.from_pretrained(
         str(ckpt),
         device_map="cuda:0",
-        dtype=torch.float16,
+        dtype=torch.float32,
         attn_implementation="sdpa",
     )
 
