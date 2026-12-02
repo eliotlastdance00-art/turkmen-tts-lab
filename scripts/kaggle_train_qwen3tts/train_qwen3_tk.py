@@ -23,10 +23,11 @@ import pandas as pd
 
 
 def install_deps() -> None:
+    subprocess.run([sys.executable, "-m", "pip", "uninstall", "-y", "torchao"], check=False)
+    subprocess.run(["apt-get", "update", "-qq"], check=False)
+    subprocess.run(["apt-get", "install", "-y", "-qq", "sox", "libsox-dev"], check=False)
     pkgs = [
         "qwen-tts",
-        "accelerate>=0.34.0",
-        "transformers>=4.45.0",
         "safetensors>=0.4.5",
         "soundfile",
         "librosa",
@@ -110,7 +111,7 @@ def main() -> None:
     patch_sft_script(ft_dir / "sft_12hz.py")
 
     codes_jsonl = ds_root / "train_with_codes.jsonl"
-    out_model_dir = Path("/kaggle/working/qwen3_tk_out")
+    out_model_dir = Path("/tmp/qwen3_tk_out")
 
     subprocess.run(
         [
