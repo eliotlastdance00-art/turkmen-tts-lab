@@ -73,9 +73,51 @@ def prepare_qwen_jsonl(data_in: Path, ds_root: Path) -> tuple[Path, Path]:
 
 def patch_sft_script(sft_path: Path) -> None:
     txt = sft_path.read_text(encoding="utf-8")
+    # 1. Kaggle T4/P100 fp16 + sdpa compatibility
     txt = txt.replace('mixed_precision="bf16", log_with="tensorboard"', 'mixed_precision="fp16"')
     txt = txt.replace("torch_dtype=torch.bfloat16", "torch_dtype=torch.float16")
     txt = txt.replace('attn_implementation="flash_attention_2"', 'attn_implementation="sdpa"')
+
+    # 2. Qwen3-TTS 0.6B-Base text_projection (2048 -> 1024) before adding to codec_embedding
+    old_txt_emb = "input_text_embedding = model.talker.model.text_embedding(input_text_ids) * text_embedding_mask"
+    new_txt_emb = (
+        "input_text_embedding = model.talker.text_projection("
+        "model.talker.model.text_embedding(input_text_ids)) * text_embedding_mask"
+    )
+    assert old_txt_emb in txt, "Failed to locate text_embedding line in sft_12hz.py"
+    txt = txt.replace(old_txt_emb, new_txt_emb, 1)
+
+    # 3. PR #384 + #399 + #387: full unshifted inputs/labels (preserves EOS supervision + no double-shift)
+    old_fwd = """                outputs = model.talker(
+                    inputs_embeds=input_embeddings[:, :-1, :],
+                    attention_mask=attention_mask[:, :-1],
+                    labels=codec_0_labels[:, 1:],
+                    output_hidden_states=True
+                )
+
+                hidden_states = outputs.hidden_states[0][-1]
+                talker_hidden_states = hidden_states[codec_mask[:, :-1]]
+                talker_codec_ids = codec_ids[codec_mask]
+
+                sub_talker_logits, sub_talker_loss = model.talker.forward_sub_talker_finetune(talker_codec_ids, talker_hidden_states)"""
+    new_fwd = """                outputs = model.talker(
+                    inputs_embeds=input_embeddings,
+                    attention_mask=attention_mask,
+                    labels=codec_0_labels,
+                    output_hidden_states=True
+                )
+
+                hidden_states = outputs.hidden_states[0][-1]
+                talker_hidden_states = hidden_states[:, :-1][codec_mask[:, 1:]]
+                talker_codec_ids = codec_ids[codec_mask]
+
+                sub_talker_logits, _ = model.talker.forward_sub_talker_finetune(talker_codec_ids, talker_hidden_states)
+                sub_talker_loss = torch.nn.functional.cross_entropy(
+                    sub_talker_logits.float().reshape(-1, sub_talker_logits.shape[-1]),
+                    talker_codec_ids[:, 1:].reshape(-1),
+                )"""
+    assert old_fwd in txt, "Failed to locate talker forward/sub_talker block in sft_12hz.py"
+    txt = txt.replace(old_fwd, new_fwd, 1)
     sft_path.write_text(txt, encoding="utf-8")
 
 
