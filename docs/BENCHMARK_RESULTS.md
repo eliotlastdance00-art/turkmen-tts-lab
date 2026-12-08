@@ -8,7 +8,7 @@ Standardized 10-category evaluation suite (`src/eval/benchmark_tts.py`) scored v
 |---|---|---|---|---|---|---|
 | **`facebook/mms-tts-tuk-script_latin`** (Baseline VITS, 36M) | **4.18%** | **18.97%** | 1.358 | ❌ No (1 robotic voice) | 16 kHz | ✅ Measured (Kaggle T4) |
 | **Chatterbox Standard LoRA** (`r=32, 4ep / 408 steps`) | **12.75%** | **43.91%** | **1.154** | ✅ Yes (6.2s ref) | **24 kHz** | ✅ Measured (Issue #5) |
-| **Qwen3-TTS 0.6B (SFT `lr=2e-6`)** | *Pending* | *Pending* | — | ✅ Yes (3s) + Emotion | 24 kHz | 🟡 Issue #6 |
+| **Qwen3-TTS 0.6B (SFT `lr=2e-6`)** | **25.12%** | **72.28%** | 2.386 | ✅ Yes (3s) + Emotion | **24 kHz** | ✅ Measured (Issue #6) |
 | **F5-TTS (`F5TTS_v1_Base`)** | *Pending* | *Pending* | — | ✅ Yes (<12s) | 24 kHz | 🟡 Issue #7 |
 
 ---
