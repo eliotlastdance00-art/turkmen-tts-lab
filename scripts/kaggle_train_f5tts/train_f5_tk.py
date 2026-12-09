@@ -18,13 +18,11 @@ from pathlib import Path
 import pandas as pd
 
 
-def install_deps() -> None:
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "git+https://github.com/SWivid/F5-TTS.git", "faster-whisper>=1.0.3", "jiwer>=3.0.4"], check=True)
+def install_deps(f5_repo: Path) -> None:
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-e", str(f5_repo), "faster-whisper>=1.0.3", "jiwer>=3.0.4"], check=True)
 
 
 def main() -> None:
-    install_deps()
-
     tk_repo = Path("/tmp/turkmen-tts-lab")
     f5_repo = Path("/tmp/F5-TTS")
     for p in (tk_repo, f5_repo):
@@ -33,6 +31,7 @@ def main() -> None:
 
     subprocess.run(["git", "clone", "https://github.com/eliotlastdance00-art/turkmen-tts-lab.git", str(tk_repo)], check=True)
     subprocess.run(["git", "clone", "--depth", "1", "https://github.com/SWivid/F5-TTS.git", str(f5_repo)], check=True)
+    install_deps(f5_repo)
 
     tar_matches = list(Path("/kaggle/input").rglob("tk_clean_wavs_24k.tar.gz"))
     if not tar_matches:
