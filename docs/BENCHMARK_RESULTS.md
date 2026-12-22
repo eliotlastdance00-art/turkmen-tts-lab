@@ -1,36 +1,71 @@
 # Turkmen TTS Model Benchmark Results (Golden Eval Set)
 
-Standardized 10-category evaluation suite (`src/eval/benchmark_tts.py`) scored via **Round-Trip Turkmen ASR** (`Pirnazar/whisper-large-v3-turbo-turkmen`) + **RTF**.
+Golden Eval (`src/eval/benchmark_tts.py`): **10 sentences** (diacritics, numbers, question, exclamation, conversational, tech, long-form), scored by **round-trip Turkmen ASR** (`Pirnazar/whisper-large-v3-turbo-turkmen`) + **RTF**.
+
+> ⚠️ **Read with caution.** 10 sentences give no confidence interval (MMS per-sentence CER ranges 1.4–10.9%), the ASR's own CER on real human recordings is not measured yet, and speaker similarity / naturalness (UTMOS, MOS) are not measured. A stronger eval is planned in Issue #10.
 
 ## Leaderboard
 
-| Model | Mean CER ↓ | Mean WER ↓ | Mean RTF ↓ | Voice Cloning | Sample Rate | Status |
-|---|---|---|---|---|---|---|
-| **`facebook/mms-tts-tuk-script_latin`** (Baseline VITS, 36M) | **4.18%** | **18.97%** | 1.358 | ❌ No (1 robotic voice) | 16 kHz | ✅ Measured (Kaggle T4) |
-| **Chatterbox Standard LoRA** (`r=32, 4ep / 408 steps`) | **12.75%** | **43.91%** | **1.154** | ✅ Yes (6.2s ref) | **24 kHz** | ✅ Measured (Issue #5) |
-| **Qwen3-TTS 0.6B (SFT `lr=2e-6`)** | **25.12%** | **72.28%** | 2.386 | ✅ Yes (3s) + Emotion | **24 kHz** | ✅ Measured (Issue #6) |
-| **F5-TTS (`F5TTS_v1_Base`)** | *Pending* | *Pending* | — | ✅ Yes (<12s) | 24 kHz | 🟡 Issue #7 |
+| Model | Mean CER ↓ | Mean WER ↓ | Median RTF ↓ | Mean RTF (raw) | Voice Cloning | Sample Rate | Status |
+|---|---|---|---|---|---|---|---|
+| **`facebook/mms-tts-tuk-script_latin`** (Baseline VITS, 36M) | **4.18%** | **18.97%** | **0.033** | 1.358¹ | ❌ No (1 voice) | 16 kHz | ✅ Measured (Issue #4) |
+| **Chatterbox Standard LoRA** (`r=32, 4ep / 408 steps`) | 12.75% | 43.91% | 1.082 | 1.154 | ✅ Yes (6.2s ref) | 24 kHz | ✅ Measured (Issue #5) |
+| **Qwen3-TTS 0.6B** (full SFT, `lr=2e-6`, 545 Tier A clips) | 25.12% | 72.28% | 2.321 | 2.386 | ✅ Yes (3s) | 24 kHz | ✅ Measured (Issue #6) |
+| **F5-TTS (`F5TTS_v1_Base`)** | *Pending* | *Pending* | — | — | ✅ Yes | 24 kHz | ❌ Run failed at eval (Issue #6) |
+
+¹ The raw MMS mean includes model loading on the first sentence (`tk_01`: `synth_sec = 67.7 s`, RTF 13.2). Without the first sentence the mean is 0.040. **MMS-VITS is ~30× faster than Chatterbox, not slower.**
+
+Source of every number: `benchmark_report.json` in the Kaggle kernel outputs (`eliotalderson00/tk-tts-bench-mms-baseline`, `-chatterbox`, `-qwen3`). RTF was measured on Kaggle T4 and includes synthesis only.
+
+### Per-sentence CER (%)
+
+| ID | Category | MMS | Chatterbox | Qwen3 |
+|---|---|---|---|---|
+| tk_01 | diacritics | 3.6 | 12.5 | 35.7 |
+| tk_02 | diacritics | 3.2 | 11.1 | 20.6 |
+| tk_03 | diacritics (`ž`) | 10.9 | 23.6 | 18.2 |
+| tk_04 | numbers | 4.1 | 12.3 | 35.6 |
+| tk_05 | numbers | 2.0 | 14.8 | 32.7 |
+| tk_06 | question | 4.6 | 13.9 | 24.6 |
+| tk_07 | exclamation | 4.2 | 6.2 | 10.4 |
+| tk_08 | conversational | 6.5 | 11.3 | 16.1 |
+| tk_09 | tech | 1.4 | 5.5 | 21.9 |
+| tk_10 | long-form | 1.5 | 16.2 | 35.3 |
+
+## Sample audio
+The WAV samples are **not** in git (`*.wav` is ignored). They are kept in the Kaggle kernel outputs and can be downloaded into the git-ignored `outputs/` folder:
+
+```bash
+bash scripts/fetch_kaggle_samples.sh   # needs the Kaggle CLI and your own Kaggle credentials
+```
+
+---
+
+## F5-TTS run (Issue #6) — failed after training
+- Kernel `eliotalderson00/tk-tts-bench-f5`, status `ERROR` (2026-12-09).
+- Training **finished**: 8 epochs, **3,840 updates**, ~2.5 s/update on T4, frame batch 2,400, `lr=1e-5`, kernel runtime ~9,763 s (~2.7 GPU h).
+- Evaluation then crashed: `from f5_tts.api import F5TTS` → `ModuleNotFoundError: No module named 'f5_tts'` (the editable install is not visible inside the already-running Python process).
+- The checkpoint was written under `/tmp/F5-TTS/ckpts`, which Kaggle does not keep, so **it is lost** and no number exists.
+- Context: a peer study fine-tuning F5-TTS for Uzbek used 9,600-frame batches and ~200k updates (arXiv 2612.07608). 3,840 updates is far below that, so a re-run with the same settings would likely not be representative.
 
 ---
 
 ## Run #2 Analysis: Chatterbox Standard LoRA (`chatterbox_lora_4ep`, Issue #5)
-- **Training run:** `eliotalderson00/tk-tts-bench-chatterbox` v5 (`COMPLETE` on Kaggle GPU, `3,239` clips, `batch=4`, `grad_accum=8`, `4 epochs = 408 steps`, `fp16`).
-- **Loss trajectory (still descending rapidly at stop!):**
+- **Training run:** `eliotalderson00/tk-tts-bench-chatterbox` (`COMPLETE`, `3,239` clips, `batch=4`, `grad_accum=8`, `4 epochs = 408 steps`, `fp16`). 408 steps took 1:28:15 (~13 s/step on T4).
+- **Loss trajectory (still descending at stop):**
   `step 50: 9.07` → `step 100: 6.84` → `step 150: 6.28` → `step 200: 6.21` → `step 250: 6.05` → `step 300: 5.81` → `step 350: 5.65` → `step 400: 5.73`.
-- **Golden Eval highlights (first fine-tuned 24 kHz neural Turkmen TTS):**
-  - Strongest on `tk_09` (**5.48% CER**, `27.27% WER` — *"Emeli aň we ses tehnologiýalary..."*) and `tk_07` (**6.25% CER**, `42.86% WER` — *"Berekella!..."*).
-  - Faster than MMS-VITS (**Mean RTF `1.154`** vs `1.358`) with expressive 24 kHz voice cloning.
-- **Why CER is 12.75% (root causes identified for Stage 1 if selected):**
-  1. Only **408 optimizer steps** on a previously unseen language where **1,750 new vocab embeddings** (`704..2453`, including `ň, ş, ž`) started from mean initialization (`tk_03` `Žurnalistiň` → `23.6% CER`).
-  2. Needs **1,500–3,000+ steps** (e.g., `grad_accum=2` or Full T3 FT rather than 408-step LoRA) to converge grapheme-to-speech alignment.
-- Sample audio outputs saved locally in `outputs/chatterbox_lora_4ep/`.
+- **Best sentences:** `tk_09` (5.5% CER) and `tk_07` (6.2% CER). Worst: `tk_03` `Žurnalistiň` (23.6% CER).
+- **Likely causes of 12.75% CER (hypotheses, not yet tested):**
+  1. Only **408 optimizer steps**; new vocab embeddings (`704..2453`, incl. `ň, ş, ž`) started from mean initialization.
+  2. 79% of the training clips are 16 kHz audio upsampled to 24 kHz, and their text is ASR-derived without a text–audio match check.
+- The LoRA adapter is still available in the kernel outputs.
 
 ---
 
 ## Baseline Analysis: `facebook/mms-tts-tuk-script_latin`
-- **Strong on:** Clean literary & normalized numbers (`tk_05`: **2.0% CER**, `tk_09`: **1.4% CER**, `tk_10`: **1.5% CER**).
-- **Weaknesses to beat with our Advanced TTS:**
-  1. `tk_03` (`Žurnalistiň ýazan...`): **10.9% CER / 37.5% WER** — struggles with `ž` (`şurnaly issyň`).
-  2. `tk_08` (`...wagt ýetmedi eken-ä`): **6.5% CER / 33.3% WER** — struggles with conversational particles (`eken-ä` → `zekene`).
-  3. `tk_06` (`...barýarsyňyz?`): **4.6% CER / 22.2% WER** — interrogative suffix clarity (`barýar syňar`).
-  4. Single 16 kHz robotic voice with no zero-shot cloning or expressiveness.
+- **Strong on:** clean literary text and normalized numbers (`tk_05`: 2.0%, `tk_09`: 1.4%, `tk_10`: 1.5% CER).
+- **Weak spots:**
+  1. `tk_03` (`Žurnalistiň ýazan...`): 10.9% CER / 37.5% WER — `ž` heard as `şurnaly issyň`.
+  2. `tk_08` (`...wagt ýetmedi eken-ä`): 6.5% CER / 33.3% WER — conversational particles.
+  3. `tk_06` (`...barýarsyňyz?`): 4.6% CER / 22.2% WER — interrogative suffix.
+  4. Single 16 kHz voice, no voice cloning.

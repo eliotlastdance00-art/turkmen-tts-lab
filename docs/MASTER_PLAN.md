@@ -87,7 +87,7 @@ Every clip entering our **Golden TTS Corpus** must pass these automated gates:
 
 ## 4. Model Benchmark Protocol (Phase 1)
 
-Before scaling to 100+ hours, run **all candidate models** on the exact same **5-hour clean single/few-speaker subset** + **200-sentence Turkmen Golden Eval Set**:
+Before scaling to 100+ hours, run **all candidate models** on the exact same **5-hour clean single/few-speaker subset** + **200-sentence Turkmen Golden Eval Set** (target; the current implementation has 10 sentences, see `docs/BENCHMARK_RESULTS.md`):
 
 ### Candidate Models (Kaggle T4 x2 / P100 16GB Friendly)
 1. **Baseline:** `facebook/mms-tts-tuk-script_latin` (zero-shot + fine-tuned VITS)

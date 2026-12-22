@@ -1,7 +1,7 @@
 """Unified Turkmen TTS Benchmark Harness.
 
 Evaluates candidate TTS backends (MMS-VITS baseline, Chatterbox, Qwen3-TTS, F5-TTS)
-on a standardized 20-sentence Turkmen Golden Test Suite covering:
+on a standardized 10-sentence Turkmen Golden Test Suite covering:
 - Tricky Turkmen diacritics (ä, ö, ü, ý, ň, ş, ç, ž)
 - Numbers, ordinals, percentages, dates, and currency
 - Questions, exclamations, and conversational particles
