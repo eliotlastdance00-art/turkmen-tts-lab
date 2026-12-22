@@ -19,23 +19,40 @@
 ```text
 turkmen-tts-lab/
 ├── configs/
-│   └── turkmen_pipeline.yaml        # Dataset sources, QC thresholds & training configs
+│   ├── turkmen_pipeline.yaml        # Dataset sources, QC thresholds & training configs
+│   └── turkmen_youtube_sources.txt  # Curated YouTube audiobook URLs
 ├── docs/
-│   └── MASTER_PLAN.md               # Deep-dive Big Search report, platform strategy & roadmap
+│   ├── MASTER_PLAN.md               # Data inventory, platform strategy & roadmap
+│   ├── NATURALNESS_AND_KAGGLE_30H_PLAN.md  # Naturalness checklist & Kaggle GPU budget
+│   ├── DATA_VALIDATION_REPORT.md    # Verified dataset audit & corpus builds
+│   └── BENCHMARK_RESULTS.md         # Golden Eval results (source of truth for numbers)
 ├── notebooks/
-│   ├── 01_kaggle_data_audit_and_prep.ipynb   # Kaggle notebook: dataset audit & curation
-│   └── 02_kaggle_tts_benchmark.ipynb         # Kaggle notebook: TTS benchmark & LoRA fine-tuning
+│   ├── 01_kaggle_data_audit_and_prep.ipynb
+│   └── 02_kaggle_tts_benchmark.ipynb
+├── scripts/
+│   ├── fetch_kaggle_samples.sh      # Download eval WAVs from Kaggle into outputs/
+│   ├── kaggle_cpu_prep/             # Corpus v1 build (CPU kernel)
+│   ├── kaggle_yt_prep/              # YouTube audiobook harvest (CPU kernel)
+│   ├── kaggle_yt_asr/               # YouTube corpus dual-ASR transcription (GPU kernel, not run yet)
+│   ├── kaggle_bench_mms/            # MMS-VITS baseline eval
+│   ├── kaggle_train_chatterbox/     # Chatterbox LoRA fine-tune + eval
+│   ├── kaggle_train_qwen3tts/       # Qwen3-TTS 0.6B SFT + eval
+│   └── kaggle_train_f5tts/          # F5-TTS fine-tune + eval
 ├── src/
 │   ├── text/
-│   │   └── turkmen_normalizer.py    # Turkmen Latin & number-to-words normalizer
+│   │   ├── turkmen_normalizer.py    # Turkmen Latin & number-to-words normalizer
+│   │   └── turkmen_punctuator.py    # Rule-based punctuation & capitalization restorer
 │   ├── data/
 │   │   ├── discover_datasets.py     # Stream-inspect HF & Kaggle Turkmen datasets
-│   │   ├── collect_media.py         # Multi-platform collector (yt-dlp + Demucs vocal isolation)
-│   │   └── audio_pipeline.py        # Resample, VAD, SNR/DNSMOS QC, ECAPA speaker clustering, Whisper ASR
+│   │   ├── validate_turkmen_data.py # Dataset integrity validation
+│   │   ├── build_clean_corpus.py    # Corpus v1 builder (Tier A + Tier B)
+│   │   ├── collect_media.py         # Multi-platform collector (yt-dlp + Demucs)
+│   │   └── audio_pipeline.py        # Resample, VAD, SNR QC helpers
 │   └── eval/
-│       └── benchmark_tts.py         # Unified Turkmen TTS benchmark harness (CER/WER/RTF/Sim)
+│       └── benchmark_tts.py         # Golden Eval harness (CER/WER/RTF)
 ├── tests/
-│   └── test_normalizer.py           # Unit tests for Turkmen text & number normalization
+│   ├── test_normalizer.py
+│   └── test_punctuator.py
 └── requirements.txt
 ```
 
