@@ -1,0 +1,18 @@
+{
+  "id": "eliotalderson00/tk-tts-asr-calibration",
+  "title": "tk-tts-asr-calibration",
+  "code_file": "run_asr_calibration.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": "true",
+  "enable_gpu": "true",
+  "enable_tpu": "false",
+  "enable_internet": "true",
+  "dataset_sources": [
+    "eliotalderson00/tk-tts-golden-eval-v2"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [
+    "eliotalderson00/tk-tts-data-prep-cpu"
+  ]
+}
