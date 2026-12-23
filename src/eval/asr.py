@@ -83,6 +83,9 @@ class CtcASR:
             self._load()
         torch, processor, model, device = self._loaded
         inputs = processor(audio_16k, sampling_rate=16000, return_tensors="pt").to(device)
+        # Some checkpoints (e.g. Pirnazar/mms-1b-turkmen, an FP16 export) load as half precision:
+        # float inputs must match the model dtype or conv1d raises a dtype mismatch.
+        inputs = {k: (v.to(model.dtype) if v.is_floating_point() else v) for k, v in inputs.items()}
         with torch.no_grad():
             ids = torch.argmax(model(**inputs).logits, dim=-1)
         return str(processor.batch_decode(ids)[0]).strip()
