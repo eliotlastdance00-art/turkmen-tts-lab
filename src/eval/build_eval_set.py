@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Sequence, Set
 
 from src.eval.eval_set import GOLDEN_CATEGORY_ITEMS, EvalItem, write_eval_set
-from src.text.turkmen_normalizer import TurkmenNormalizer
+from src.text.turkmen_normalizer import TURKMEN_LOWER_LETTERS, TurkmenNormalizer, turkmen_lower
 
 _NORM = TurkmenNormalizer()
 SPEAKER_PREFIX_LEN = 8
@@ -32,6 +32,15 @@ SPEAKER_PREFIX_LEN = 8
 
 def text_key(text: str) -> str:
     return _NORM.normalize_for_asr(text)
+
+
+def has_only_turkmen_letters(text: str) -> bool:
+    """False if any letter is outside the 30-letter Turkmen Latin alphabet.
+
+    Catches Cyrillic look-alikes (е, о), foreign letters (c, q, ñ) and names, which the
+    scoring normalizer would silently drop from the reference text.
+    """
+    return all(ch in TURKMEN_LOWER_LETTERS for ch in turkmen_lower(text) if ch.isalpha())
 
 
 def select_cv_items(
@@ -50,7 +59,7 @@ def select_cv_items(
         sentence = (row.get("sentence") or "").strip()
         speaker = (row.get("client_id") or "")[:SPEAKER_PREFIX_LEN]
         key = text_key(sentence)
-        if not (min_chars <= len(sentence) <= max_chars):
+        if not (min_chars <= len(sentence) <= max_chars) or not has_only_turkmen_letters(sentence):
             continue
         if not key or key in seen or key in exclude_texts or speaker in exclude_speaker_prefixes:
             continue
