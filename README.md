@@ -34,7 +34,8 @@ turkmen-tts-lab/
 │   ├── kaggle_cpu_prep/             # Corpus v1 build (CPU kernel)
 │   ├── kaggle_yt_prep/              # YouTube audiobook harvest (CPU kernel)
 │   ├── kaggle_yt_asr/               # YouTube corpus dual-ASR transcription (GPU kernel, not run yet)
-│   ├── kaggle_bench_mms/            # MMS-VITS baseline eval
+│   ├── kaggle_bench_mms/            # MMS-VITS baseline eval (v1)
+│   ├── kaggle_eval_v2/              # Golden Eval v2: ASR floor + MMS + Chatterbox (GPU kernel)
 │   ├── kaggle_train_chatterbox/     # Chatterbox LoRA fine-tune + eval
 │   ├── kaggle_train_qwen3tts/       # Qwen3-TTS 0.6B SFT + eval
 │   └── kaggle_train_f5tts/          # F5-TTS fine-tune + eval
@@ -49,10 +50,21 @@ turkmen-tts-lab/
 │   │   ├── collect_media.py         # Multi-platform collector (yt-dlp + Demucs)
 │   │   └── audio_pipeline.py        # Resample, VAD, SNR QC helpers
 │   └── eval/
-│       └── benchmark_tts.py         # Golden Eval harness (CER/WER/RTF)
+│       ├── benchmark_tts.py         # Golden Eval runner: run_benchmark, run_asr_floor
+│       ├── eval_set.py              # EvalItem, 10 category sentences, CSV load/save
+│       ├── build_eval_set.py        # Build eval v2 from Common Voice test + Tier A val
+│       ├── metrics.py               # Corpus CER/WER, bootstrap CI, RTF summary
+│       ├── summary.py               # Per-sample results and report summary
+│       ├── asr.py                   # Turkmen round-trip ASR
+│       ├── audio_io.py              # Audio loading and resampling
+│       └── audio_scorers.py         # Speaker similarity (WavLM) and UTMOS
 ├── tests/
 │   ├── test_normalizer.py
-│   └── test_punctuator.py
+│   ├── test_punctuator.py
+│   ├── test_eval_metrics.py
+│   ├── test_eval_set.py
+│   ├── test_eval_summary.py
+│   └── test_benchmark_runner.py     # needs soundfile + scipy
 └── requirements.txt
 ```
 
