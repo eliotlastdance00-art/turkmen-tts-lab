@@ -85,3 +85,22 @@ def test_bundle_for_kaggle_copies_only_cv_clips_and_writes_metadata(tmp_path):
     assert (bundle / "clips" / "a.mp3").read_bytes() == b"fake"
     assert load_eval_set(bundle / "golden_eval_v2.csv") == items
     assert json.loads((bundle / "dataset-metadata.json").read_text())["id"] == "owner/tk-tts-golden-eval-v2"
+
+
+def test_select_cv_items_drops_sentences_with_non_turkmen_letters():
+    rows = [
+        _cv_row("66666666abc", "Köpеk nämе jоgap bеrеndir öýdýäňiz?"),  # Cyrillic е / о look-alikes
+        _cv_row("77777777abc", "Edil şu ýerde sahnamyza James Cook gelýär."),  # C is not a Turkmen letter
+        _cv_row("88888888abc", "Oglanlaryñ biri türkmençilige bolan ýigrenjini beýan etdi."),  # ñ instead of ň
+        _cv_row("99999999abc", "Oglanlaryň biri gowy kitap okady, sebäbi wagty bardy."),
+    ]
+    items = select_cv_items(rows, exclude_texts=set(), exclude_speaker_prefixes=set(), n=10)
+    assert [i.speaker for i in items] == ["99999999"]
+
+
+def test_has_only_turkmen_letters_ignores_punctuation_digits_and_case():
+    from src.eval.build_eval_set import has_only_turkmen_letters
+
+    assert has_only_turkmen_letters("Salam! 2026-njy ýyl, ŽURNAL «täze».")
+    assert not has_only_turkmen_letters("Köpеk")
+    assert not has_only_turkmen_letters("Quiz")
