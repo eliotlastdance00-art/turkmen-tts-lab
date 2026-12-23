@@ -2,7 +2,7 @@
 
 Clips with a human transcript:
 - Tier A (all 724 train + val clips of corpus v1; Common Voice volunteer speech)
-- Common Voice 17.0 test clips of Golden Eval v2 (117)
+- Common Voice 17.0 test clips of Golden Eval v2 (117 after the Turkmen-letter filter)
 Three ASRs transcribe every clip:
 - primary   `Pirnazar/whisper-large-v3-turbo-turkmen-ct2` (trained on mamed0v/TurkmenSpeech)
 - mms_ft    `Pirnazar/mms-1b-turkmen`                     (trained on the same data)
@@ -51,6 +51,7 @@ def main() -> None:
     sys.path.insert(0, str(TK_REPO))
 
     from src.data.asr_agreement import ClipTranscripts, score_clip, threshold_table
+    from src.eval.build_eval_set import has_only_turkmen_letters
     from src.eval.asr import CtcASR, TurkmenASR
     from src.eval.audio_io import load_mono, resample
     from src.eval.eval_set import load_eval_set
@@ -70,7 +71,8 @@ def main() -> None:
                 if r["tier"].startswith("tierA"):
                     clips.append((r["clip_id"], "tierA", r["text"], tier_a_root / r["audio_path"]))
     for item in load_eval_set(eval_csv):
-        if item.source == "cv":
+        # the Kaggle eval dataset still holds the 3 sentences with non-Turkmen letters (PR #14)
+        if item.source == "cv" and has_only_turkmen_letters(item.text):
             clips.append((item.id, "cv_test", item.text, eval_csv.parent / item.ref_audio))
     print(f"Calibration clips: {len(clips)}")
 
