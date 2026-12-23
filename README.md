@@ -47,6 +47,7 @@ turkmen-tts-lab/
 │   │   ├── discover_datasets.py     # Stream-inspect HF & Kaggle Turkmen datasets
 │   │   ├── validate_turkmen_data.py # Dataset integrity validation
 │   │   ├── build_clean_corpus.py    # Corpus v1 builder (Tier A + Tier B)
+│   │   ├── qc/                      # Corpus v2 QC: bandwidth, LUFS, DNSMOS P.835, per-clip report
 │   │   ├── collect_media.py         # Multi-platform collector (yt-dlp + Demucs)
 │   │   └── audio_pipeline.py        # Resample, VAD, SNR QC helpers
 │   └── eval/
@@ -64,6 +65,7 @@ turkmen-tts-lab/
 │   ├── test_eval_metrics.py
 │   ├── test_eval_set.py
 │   ├── test_eval_summary.py
+│   ├── test_data_qc.py
 │   └── test_benchmark_runner.py     # needs soundfile + scipy
 └── requirements.txt
 ```
