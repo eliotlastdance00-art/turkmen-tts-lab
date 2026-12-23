@@ -1,77 +1,53 @@
-"""Unified Turkmen TTS Benchmark Harness.
+"""Unified Turkmen TTS Benchmark Harness (Golden Eval v2).
 
-Evaluates candidate TTS backends (MMS-VITS baseline, Chatterbox, Qwen3-TTS, F5-TTS)
-on a standardized 10-sentence Turkmen Golden Test Suite covering:
-- Tricky Turkmen diacritics (ä, ö, ü, ý, ň, ş, ç, ž)
-- Numbers, ordinals, percentages, dates, and currency
-- Questions, exclamations, and conversational particles
-- Multi-sentence paragraph rhythm
+Evaluates TTS backends (MMS-VITS, Chatterbox, Qwen3-TTS, F5-TTS) on the Golden Eval set:
+the 10 fixed category sentences (diacritics, numbers, question, exclamation, conversational,
+tech, long-form) plus, when given, held-out read sentences (`src/eval/build_eval_set.py`).
 
-Computes:
-- Round-trip CER% & WER% via Pirnazar/whisper-large-v3-turbo-turkmen-ct2
-- Real-Time Factor (RTF)
-- Audio duration & RMS sanity checks
+Reports per source group and overall:
+- Corpus-level CER% / WER% with bootstrap 95% CI (round-trip Turkmen ASR)
+- RTF median (a warm-up call runs before timing) and mean
+- Speaker similarity to the voice prompt (optional) and UTMOS (optional, auxiliary)
+
+`run_asr_floor` scores real human recordings with the same ASR: the floor no TTS can beat.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import tempfile
 import time
-from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Callable, Dict, List
+from typing import Callable, Dict, List, Optional, Sequence
 
-import numpy as np
-import soundfile as sf
-
+from src.eval.asr import DEFAULT_ASR_MODEL, TurkmenASR
+from src.eval.audio_io import load_mono, resample
+from src.eval.eval_set import GOLDEN_CATEGORY_ITEMS, EvalItem, load_eval_set
+from src.eval.metrics import utterance_edit_counts
+from src.eval.summary import SampleResult, summarize
 from src.text.turkmen_normalizer import TurkmenNormalizer
 
+SynthFn = Callable[[str, Path], int]
+
+# Backward-compatible view used by older notebooks.
 GOLDEN_EVAL_SENTENCES: List[Dict[str, str]] = [
-    {"id": "tk_01", "category": "diacritics", "text": "Änew şäheriniň täze öýleri örän owadan we ýagty görünýär."},
-    {"id": "tk_02", "category": "diacritics", "text": "Biziň ähli işlerimiz üstünlikli öňe barýar, çünki taýýarlyk gowy."},
-    {"id": "tk_03", "category": "diacritics", "text": "Žurnalistiň ýazan täze makalasy köp adamyň ünsüni çekdi."},
-    {"id": "tk_04", "category": "numbers", "text": "2026-njy ýylyň 1-nji dekabrynda täze taslama işe başlady."},
-    {"id": "tk_05", "category": "numbers", "text": "Geçen ýyl bilen deňeşdirilende ösüş 45,5% boldy we 1500 manat tygşytlandy."},
-    {"id": "tk_06", "category": "question", "text": "Salam! Siz ertir Aşgabatdan Mary şäherine näçe sagatda barýarsyňyz?"},
-    {"id": "tk_07", "category": "exclamation", "text": "Berekella! Bu iş hakykatdanam ajaýyp netije berdi!"},
-    {"id": "tk_08", "category": "conversational", "text": "Hawa-da, men hem şony aýtjak bolýardym, ýöne wagt ýetmedi eken-ä."},
-    {"id": "tk_09", "category": "tech", "text": "Emeli aň we ses tehnologiýalary türkmen diliniň ösüşine uly goşant goşýar."},
-    {
-        "id": "tk_10",
-        "category": "long_form",
-        "text": "Ir säher bilen deňiz kenarynda ýöreýärkäm, arassa howa we tolkunlaryň sesi adama ruhy güýç berýär. Şeýle pursatlarda täze pikirler döreýär.",
-    },
+    {"id": i.id, "category": i.category, "text": i.text} for i in GOLDEN_CATEGORY_ITEMS
 ]
-
-
-@dataclass
-class EvalSampleResult:
-    sample_id: str
-    category: str
-    input_text: str
-    normalized_text: str
-    asr_transcript: str
-    cer: float
-    wer: float
-    audio_sec: float
-    synth_sec: float
-    rtf: float
-    wav_path: str
 
 
 def synthesize_mms_baseline(text: str, out_wav: Path, model_id: str = "facebook/mms-tts-tuk-script_latin") -> int:
     """Zero-shot baseline synthesis using Meta MMS-TTS Turkmen VITS."""
+    import numpy as np
+    import soundfile as sf
     import torch
     from transformers import AutoTokenizer, VitsModel
 
-    # Simple in-function cache on function attributes
     if not hasattr(synthesize_mms_baseline, "_cache"):
         tok = AutoTokenizer.from_pretrained(model_id)
         mdl = VitsModel.from_pretrained(model_id)
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        mdl = mdl.to(device).eval()
-        synthesize_mms_baseline._cache = (tok, mdl, device)
+        synthesize_mms_baseline._cache = (tok, mdl.to(device).eval(), device)
 
     tok, mdl, device = synthesize_mms_baseline._cache
     inputs = tok(text, return_tensors="pt").to(device)
@@ -82,134 +58,140 @@ def synthesize_mms_baseline(text: str, out_wav: Path, model_id: str = "facebook/
     return sr
 
 
-def _transcribe_tk(asr_model_id: str, audio_16k: np.ndarray, device: str, cache: dict) -> str:
-    """Transcribe 16kHz float32 audio using faster-whisper with automatic transformers fallback."""
-    if "backend" not in cache:
-        import torch
+class _Scorer:
+    """Turns one audio clip + its eval item into a SampleResult."""
 
-        use_cuda = device == "cuda" or (device == "auto" and torch.cuda.is_available())
-        if use_cuda:
-            try:
-                from faster_whisper import WhisperModel
+    def __init__(self, asr, sim=None, utmos=None) -> None:
+        self.norm = TurkmenNormalizer()
+        self.asr = asr
+        self.sim = sim
+        self.utmos = utmos
 
-                m = WhisperModel(asr_model_id, device="cuda", compute_type="float16")
-                # Probe encode on 0.5s silence to catch missing libcublas.so.12 early
-                list(m.transcribe(np.zeros(8000, dtype=np.float32), language="tk")[0])
-                cache["backend"] = ("ct2", m)
-            except Exception as exc:
-                print(f"[ASR] CUDA faster-whisper unavailable ({exc}); using transformers Whisper on GPU/CPU.")
-                from transformers import pipeline
-
-                hf_id = asr_model_id[:-4] if asr_model_id.endswith("-ct2") else asr_model_id
-                pipe = pipeline(
-                    "automatic-speech-recognition",
-                    model=hf_id,
-                    device=0 if torch.cuda.is_available() else -1,
-                    torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
-                )
-                cache["backend"] = ("hf", pipe)
-        else:
-            from faster_whisper import WhisperModel
-
-            m = WhisperModel(asr_model_id, device="cpu", compute_type="int8")
-            cache["backend"] = ("ct2", m)
-
-    kind, engine = cache["backend"]
-    if kind == "ct2":
-        segs, _ = engine.transcribe(audio_16k, language="tk", beam_size=5)
-        return " ".join(s.text.strip() for s in segs).strip()
-    out = engine({"raw": audio_16k, "sampling_rate": 16000}, generate_kwargs={"language": "turkmen", "task": "transcribe"})
-    return str(out.get("text", "")).strip()
-
-
-def run_benchmark(
-    backend_name: str,
-    synth_fn: Callable[[str, Path], int],
-    out_dir: Path,
-    asr_model_id: str = "Pirnazar/whisper-large-v3-turbo-turkmen-ct2",
-    device: str = "auto",
-) -> Dict[str, object]:
-    from jiwer import cer, wer
-
-    norm = TurkmenNormalizer()
-    wav_dir = out_dir / backend_name / "wavs"
-    wav_dir.mkdir(parents=True, exist_ok=True)
-    asr_cache: dict = {}
-
-    results: List[EvalSampleResult] = []
-    for item in GOLDEN_EVAL_SENTENCES:
-        tts_text = norm.normalize_for_tts(item["text"])
-        ref_asr = norm.normalize_for_asr(item["text"])
-        out_wav = wav_dir / f"{item['id']}.wav"
-
-        t0 = time.perf_counter()
-        sr = synth_fn(tts_text, out_wav)
-        synth_sec = time.perf_counter() - t0
-
-        audio, _ = sf.read(str(out_wav), dtype="float32")
-        if audio.ndim > 1:
-            audio = audio.mean(axis=1)
-        audio_sec = len(audio) / float(sr)
-        rtf = synth_sec / max(audio_sec, 1e-6)
-
-        if sr != 16000:
-            from math import gcd
-            from scipy.signal import resample_poly
-
-            g = gcd(16000, int(sr))
-            audio_16k = resample_poly(audio, 16000 // g, int(sr) // g).astype(np.float32)
-        else:
-            audio_16k = audio
-
-        hyp_raw = _transcribe_tk(asr_model_id, audio_16k, device, asr_cache)
-        hyp_asr = norm.normalize_for_asr(hyp_raw)
-
-        c_err = float(cer(ref_asr, hyp_asr)) if hyp_asr else 1.0
-        w_err = float(wer(ref_asr, hyp_asr)) if hyp_asr else 1.0
-
-        results.append(
-            EvalSampleResult(
-                sample_id=item["id"],
-                category=item["category"],
-                input_text=item["text"],
-                normalized_text=tts_text,
-                asr_transcript=hyp_raw,
-                cer=round(c_err, 4),
-                wer=round(w_err, 4),
-                audio_sec=round(audio_sec, 3),
-                synth_sec=round(synth_sec, 3),
-                rtf=round(rtf, 4),
-                wav_path=str(out_wav),
-            )
+    def score(self, item: EvalItem, wav_path: Path, synth_sec: Optional[float]) -> SampleResult:
+        audio, sr = load_mono(wav_path)
+        audio_16k = resample(audio, sr)
+        reference = self.norm.normalize_for_asr(item.text)
+        hypothesis_raw = self.asr.transcribe(audio_16k)
+        chars, words = utterance_edit_counts(reference, self.norm.normalize_for_asr(hypothesis_raw))
+        return SampleResult(
+            sample_id=item.id,
+            category=item.category,
+            source=item.source,
+            input_text=item.text,
+            reference=reference,
+            asr_transcript=hypothesis_raw,
+            char_errors=chars.errors,
+            char_ref_len=chars.ref_len,
+            word_errors=words.errors,
+            word_ref_len=words.ref_len,
+            audio_sec=round(len(audio) / float(sr), 3),
+            synth_sec=None if synth_sec is None else round(synth_sec, 3),
+            sim=None if self.sim is None else self.sim.score(audio_16k),
+            utmos=None if self.utmos is None else self.utmos.score(audio_16k),
+            wav_path=str(wav_path),
         )
 
-    summary = {
-        "backend": backend_name,
-        "num_samples": len(results),
-        "mean_cer_pct": round(100.0 * float(np.mean([r.cer for r in results])), 2),
-        "mean_wer_pct": round(100.0 * float(np.mean([r.wer for r in results])), 2),
-        "mean_rtf": round(float(np.mean([r.rtf for r in results])), 4),
-        "samples": [asdict(r) for r in results],
-    }
 
-    report_path = out_dir / backend_name / "benchmark_report.json"
+def _resolve_device(device: str) -> str:
+    if device != "auto":
+        return device
+    import torch
+
+    return "cuda" if torch.cuda.is_available() else "cpu"
+
+
+def _build_scorer(asr, asr_model_id: str, device: str, sim_ref_wav: Optional[Path], with_utmos: bool) -> _Scorer:
+    asr = asr or TurkmenASR(asr_model_id, device=device)
+    sim = None
+    utmos = None
+    if sim_ref_wav is not None or with_utmos:
+        torch_device = _resolve_device(device)
+        if sim_ref_wav is not None:
+            from src.eval.audio_scorers import SpeakerSimilarity
+
+            sim = SpeakerSimilarity(device=torch_device)
+            ref_audio, ref_sr = load_mono(sim_ref_wav)
+            sim.set_reference(resample(ref_audio, ref_sr))
+        if with_utmos:
+            from src.eval.audio_scorers import UtmosScorer
+
+            utmos = UtmosScorer(device=torch_device)
+    return _Scorer(asr, sim=sim, utmos=utmos)
+
+
+def _write_report(summary: Dict[str, object], out_dir: Path, backend: str) -> Dict[str, object]:
+    report_path = out_dir / backend / "benchmark_report.json"
+    report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    o = summary["overall"]
     print(
-        f"[{backend_name}] Mean CER: {summary['mean_cer_pct']}% | "
-        f"Mean WER: {summary['mean_wer_pct']}% | Mean RTF: {summary['mean_rtf']} -> {report_path}"
+        f"[{backend}] n={o['n']} CER {o['cer_pct']}% {o['cer_ci95_pct']} | WER {o['wer_pct']}% {o['wer_ci95_pct']} | "
+        f"RTF median {o['rtf_median']} | SIM {o['sim_mean']} | UTMOS {o['utmos_mean']} -> {report_path}"
     )
     return summary
 
 
+def run_benchmark(
+    backend_name: str,
+    synth_fn: SynthFn,
+    out_dir: Path,
+    asr_model_id: str = DEFAULT_ASR_MODEL,
+    device: str = "auto",
+    items: Optional[Sequence[EvalItem]] = None,
+    sim_ref_wav: Optional[Path] = None,
+    with_utmos: bool = False,
+    warmup: bool = True,
+    asr=None,
+) -> Dict[str, object]:
+    """Synthesize every eval item, then score it. `synth_fn(text, out_wav) -> sample_rate`."""
+    items = list(items or GOLDEN_CATEGORY_ITEMS)
+    norm = TurkmenNormalizer()
+    scorer = _build_scorer(asr, asr_model_id, device, sim_ref_wav, with_utmos)
+    wav_dir = out_dir / backend_name / "wavs"
+    wav_dir.mkdir(parents=True, exist_ok=True)
+
+    if warmup:
+        with tempfile.TemporaryDirectory() as tmp:
+            synth_fn(norm.normalize_for_tts("Salam, bu gyzdyryş synagy."), Path(tmp) / "warmup.wav")
+
+    samples: List[SampleResult] = []
+    for item in items:
+        out_wav = wav_dir / f"{item.id}.wav"
+        t0 = time.perf_counter()
+        synth_fn(norm.normalize_for_tts(item.text), out_wav)
+        samples.append(scorer.score(item, out_wav, synth_sec=time.perf_counter() - t0))
+
+    return _write_report(summarize(backend_name, samples), out_dir, backend_name)
+
+
+def run_asr_floor(
+    items: Sequence[EvalItem],
+    audio_root: Path,
+    out_dir: Path,
+    asr_model_id: str = DEFAULT_ASR_MODEL,
+    device: str = "auto",
+    with_utmos: bool = False,
+    asr=None,
+    backend_name: str = "asr_floor_real_recordings",
+) -> Dict[str, object]:
+    """Score real recordings (items with `ref_audio`) with the same ASR and normalizer."""
+    scorer = _build_scorer(asr, asr_model_id, device, sim_ref_wav=None, with_utmos=with_utmos)
+    samples = [scorer.score(item, audio_root / item.ref_audio, synth_sec=None) for item in items if item.ref_audio]
+    return _write_report(summarize(backend_name, samples), out_dir, backend_name)
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Benchmark Turkmen TTS backends on Golden Eval Set.")
+    parser = argparse.ArgumentParser(description="Benchmark Turkmen TTS backends on the Golden Eval set.")
     parser.add_argument("--backend", choices=["mms_baseline"], default="mms_baseline")
+    parser.add_argument("--eval-csv", type=Path, default=None, help="Golden Eval v2 CSV; default: 10 category sentences.")
     parser.add_argument("--out-dir", type=Path, default=Path("outputs/benchmark"))
     parser.add_argument("--device", type=str, default="auto")
+    parser.add_argument("--utmos", action="store_true")
     args = parser.parse_args()
 
+    items = load_eval_set(args.eval_csv) if args.eval_csv else None
     if args.backend == "mms_baseline":
-        run_benchmark("mms_baseline", synthesize_mms_baseline, args.out_dir, device=args.device)
+        run_benchmark("mms_baseline", synthesize_mms_baseline, args.out_dir, device=args.device, items=items, with_utmos=args.utmos)
 
 
 if __name__ == "__main__":
