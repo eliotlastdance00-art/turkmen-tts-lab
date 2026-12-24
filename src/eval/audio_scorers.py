@@ -34,6 +34,10 @@ class SpeakerSimilarity:
             emb = self.model(**inputs).embeddings
         return torch.nn.functional.normalize(emb, dim=-1)
 
+    def embed(self, audio_16k: np.ndarray) -> np.ndarray:
+        """L2-normalized x-vector as a 1-D numpy array."""
+        return self._embed(audio_16k).squeeze(0).cpu().numpy()
+
     def set_reference(self, audio_16k: np.ndarray) -> None:
         self._ref_emb = self._embed(audio_16k)
 

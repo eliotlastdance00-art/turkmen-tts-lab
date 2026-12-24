@@ -40,3 +40,17 @@ Keep a clip if `CER(primary → second) ≤ t`. "Label CER" = real error of the 
 5. Measured ASR speed gives the 11c GPU estimate: primary + `mms_ft` ≈ 373 s per 1.274 h of audio → about 1.3 h for the 16.15 h audiobook corpus, plus setup.
 
 Caveat: thresholds are calibrated on volunteer read speech; audiobook audio may shift them in either direction (not measured).
+
+## 11c: YouTube audiobook manifest v2
+
+Kernel `scripts/kaggle_yt_corpus_v2/` (input: `tk-tts-yt-audiobooks-cpu` output). Status: **Pending** (not run).
+
+Per clip, nothing dropped:
+- primary ASR (Whisper) + second ASR `Pirnazar/mms-1b-turkmen` (chosen in 11b) → `inter_cer`
+- `clip_report` QC: SNR, clipping, effective bandwidth, LUFS, DNSMOS P.835
+- `speaker_id` from the narrator comments in `configs/turkmen_youtube_sources.txt`
+- `spk_centroid_sim`: WavLM-SV x-vector similarity to the mean voice of the same audiobook (flags intros, music, second readers)
+
+`report.json` gives hours per narrator, bandwidth / DNSMOS / `inter_cer` distributions, and hours left for each filter combination (`inter_cer` 0.06–0.15 × DNSMOS OVRL none / 3.0 / 3.2 × speaker similarity 0 / 0.8 / 0.9 × fullband yes/no). Stage thresholds are picked after reading it. The speaker similarity levels are an exploratory grid, not calibrated values.
+
+The superseded `scripts/kaggle_yt_asr/` (never run) was removed: it loaded `facebook/mms-1b-all` with `target_lang="tuk"`; the MMS Turkmen adapter code is `tuk-script_latin`.
