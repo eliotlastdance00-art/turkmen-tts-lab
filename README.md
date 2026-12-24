@@ -33,7 +33,8 @@ turkmen-tts-lab/
 │   ├── fetch_kaggle_samples.sh      # Download eval WAVs from Kaggle into outputs/
 │   ├── kaggle_cpu_prep/             # Corpus v1 build (CPU kernel)
 │   ├── kaggle_yt_prep/              # YouTube audiobook harvest (CPU kernel)
-│   ├── kaggle_yt_asr/               # YouTube corpus dual-ASR transcription (GPU kernel, not run yet)
+│   ├── kaggle_yt_corpus_v2/         # YouTube corpus v2 manifest: dual ASR + QC + speaker (GPU kernel, 11c)
+│   ├── kaggle_asr_calibration/      # Dual-ASR agreement calibration on human-transcribed clips (11b)
 │   ├── kaggle_bench_mms/            # MMS-VITS baseline eval (v1)
 │   ├── kaggle_eval_v2/              # Golden Eval v2: ASR floor + MMS + Chatterbox (GPU kernel)
 │   ├── kaggle_train_chatterbox/     # Chatterbox LoRA fine-tune + eval
@@ -48,6 +49,8 @@ turkmen-tts-lab/
 │   │   ├── validate_turkmen_data.py # Dataset integrity validation
 │   │   ├── build_clean_corpus.py    # Corpus v1 builder (Tier A + Tier B)
 │   │   ├── qc/                      # Corpus v2 QC: bandwidth, LUFS, DNSMOS P.835, per-clip report
+│   │   ├── asr_agreement.py         # Dual-ASR agreement scoring + threshold table (11b)
+│   │   ├── corpus_v2.py             # Manifest v2 rows, speaker consistency, selection table (11c)
 │   │   ├── collect_media.py         # Multi-platform collector (yt-dlp + Demucs)
 │   │   └── audio_pipeline.py        # Resample, VAD, SNR QC helpers
 │   └── eval/

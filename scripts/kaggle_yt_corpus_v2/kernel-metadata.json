@@ -1,7 +1,7 @@
 {
-  "id": "eliotalderson00/tk-tts-yt-asr-gpu",
-  "title": "tk-tts-yt-asr-gpu",
-  "code_file": "transcribe_yt_corpus.py",
+  "id": "eliotalderson00/tk-tts-yt-corpus-v2",
+  "title": "tk-tts-yt-corpus-v2",
+  "code_file": "run_yt_corpus_v2.py",
   "language": "python",
   "kernel_type": "script",
   "is_private": "true",
