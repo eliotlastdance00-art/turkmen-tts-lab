@@ -1,0 +1,256 @@
+{
+  "n_clips": 841,
+  "audio_hours": 1.274,
+  "asr_seconds": {
+    "primary": 316.5,
+    "mms_ft": 56.8,
+    "mms_base": 196.4
+  },
+  "asr_cer_pct_vs_human": {
+    "primary": {
+      "all": 9.4,
+      "tierA": 9.63,
+      "cv_test": 8.04
+    },
+    "mms_ft": {
+      "all": 8.16,
+      "tierA": 8.24,
+      "cv_test": 7.7
+    },
+    "mms_base": {
+      "all": 9.93,
+      "tierA": 9.99,
+      "cv_test": 9.56
+    }
+  },
+  "pairs": {
+    "primary+mms_ft": {
+      "bad_cer>0.1": [
+        {
+          "threshold": 0.02,
+          "kept_fraction": 0.08680142687277051,
+          "kept_label_cer": 0.02652439024390244,
+          "bad_rejected": 0.9913793103448276
+        },
+        {
+          "threshold": 0.04,
+          "kept_fraction": 0.20451843043995244,
+          "kept_label_cer": 0.04106309110499222,
+          "bad_rejected": 0.9655172413793104
+        },
+        {
+          "threshold": 0.06,
+          "kept_fraction": 0.33174791914387636,
+          "kept_label_cer": 0.049801515698303864,
+          "bad_rejected": 0.9224137931034483
+        },
+        {
+          "threshold": 0.08,
+          "kept_fraction": 0.46730083234244946,
+          "kept_label_cer": 0.05990625915437946,
+          "bad_rejected": 0.8218390804597702
+        },
+        {
+          "threshold": 0.1,
+          "kept_fraction": 0.6123662306777645,
+          "kept_label_cer": 0.06923615461144478,
+          "bad_rejected": 0.6781609195402298
+        },
+        {
+          "threshold": 0.12,
+          "kept_fraction": 0.7300832342449465,
+          "kept_label_cer": 0.07427815058794558,
+          "bad_rejected": 0.5258620689655172
+        },
+        {
+          "threshold": 0.15,
+          "kept_fraction": 0.8394768133174791,
+          "kept_label_cer": 0.08179701923848767,
+          "bad_rejected": 0.3275862068965517
+        },
+        {
+          "threshold": 0.2,
+          "kept_fraction": 0.9310344827586207,
+          "kept_label_cer": 0.08784508828406985,
+          "bad_rejected": 0.15804597701149425
+        },
+        {
+          "threshold": 0.3,
+          "kept_fraction": 0.985731272294887,
+          "kept_label_cer": 0.09257000797410761,
+          "bad_rejected": 0.034482758620689655
+        }
+      ],
+      "bad_cer>0.15": [
+        {
+          "threshold": 0.02,
+          "kept_fraction": 0.08680142687277051,
+          "kept_label_cer": 0.02652439024390244,
+          "bad_rejected": 0.9935897435897436
+        },
+        {
+          "threshold": 0.04,
+          "kept_fraction": 0.20451843043995244,
+          "kept_label_cer": 0.04106309110499222,
+          "bad_rejected": 0.9807692307692307
+        },
+        {
+          "threshold": 0.06,
+          "kept_fraction": 0.33174791914387636,
+          "kept_label_cer": 0.049801515698303864,
+          "bad_rejected": 0.9615384615384616
+        },
+        {
+          "threshold": 0.08,
+          "kept_fraction": 0.46730083234244946,
+          "kept_label_cer": 0.05990625915437946,
+          "bad_rejected": 0.8974358974358975
+        },
+        {
+          "threshold": 0.1,
+          "kept_fraction": 0.6123662306777645,
+          "kept_label_cer": 0.06923615461144478,
+          "bad_rejected": 0.782051282051282
+        },
+        {
+          "threshold": 0.12,
+          "kept_fraction": 0.7300832342449465,
+          "kept_label_cer": 0.07427815058794558,
+          "bad_rejected": 0.7115384615384616
+        },
+        {
+          "threshold": 0.15,
+          "kept_fraction": 0.8394768133174791,
+          "kept_label_cer": 0.08179701923848767,
+          "bad_rejected": 0.5256410256410257
+        },
+        {
+          "threshold": 0.2,
+          "kept_fraction": 0.9310344827586207,
+          "kept_label_cer": 0.08784508828406985,
+          "bad_rejected": 0.3076923076923077
+        },
+        {
+          "threshold": 0.3,
+          "kept_fraction": 0.985731272294887,
+          "kept_label_cer": 0.09257000797410761,
+          "bad_rejected": 0.07692307692307693
+        }
+      ]
+    },
+    "primary+mms_base": {
+      "bad_cer>0.1": [
+        {
+          "threshold": 0.02,
+          "kept_fraction": 0.05826397146254459,
+          "kept_label_cer": 0.03104656985478217,
+          "bad_rejected": 0.985632183908046
+        },
+        {
+          "threshold": 0.04,
+          "kept_fraction": 0.13436385255648037,
+          "kept_label_cer": 0.03868054192028274,
+          "bad_rejected": 0.9655172413793104
+        },
+        {
+          "threshold": 0.06,
+          "kept_fraction": 0.23781212841854935,
+          "kept_label_cer": 0.046149205710838526,
+          "bad_rejected": 0.9482758620689655
+        },
+        {
+          "threshold": 0.08,
+          "kept_fraction": 0.3555291319857313,
+          "kept_label_cer": 0.05495276997702323,
+          "bad_rejected": 0.8908045977011494
+        },
+        {
+          "threshold": 0.1,
+          "kept_fraction": 0.48513674197384066,
+          "kept_label_cer": 0.06401360231607003,
+          "bad_rejected": 0.7873563218390804
+        },
+        {
+          "threshold": 0.12,
+          "kept_fraction": 0.6076099881093936,
+          "kept_label_cer": 0.07111645182433908,
+          "bad_rejected": 0.646551724137931
+        },
+        {
+          "threshold": 0.15,
+          "kept_fraction": 0.7455410225921522,
+          "kept_label_cer": 0.07788974510966212,
+          "bad_rejected": 0.46551724137931033
+        },
+        {
+          "threshold": 0.2,
+          "kept_fraction": 0.8953626634958383,
+          "kept_label_cer": 0.08700998845555388,
+          "bad_rejected": 0.20402298850574713
+        },
+        {
+          "threshold": 0.3,
+          "kept_fraction": 0.9797859690844233,
+          "kept_label_cer": 0.09239092085146419,
+          "bad_rejected": 0.04310344827586207
+        }
+      ],
+      "bad_cer>0.15": [
+        {
+          "threshold": 0.02,
+          "kept_fraction": 0.05826397146254459,
+          "kept_label_cer": 0.03104656985478217,
+          "bad_rejected": 0.9935897435897436
+        },
+        {
+          "threshold": 0.04,
+          "kept_fraction": 0.13436385255648037,
+          "kept_label_cer": 0.03868054192028274,
+          "bad_rejected": 0.9807692307692307
+        },
+        {
+          "threshold": 0.06,
+          "kept_fraction": 0.23781212841854935,
+          "kept_label_cer": 0.046149205710838526,
+          "bad_rejected": 0.967948717948718
+        },
+        {
+          "threshold": 0.08,
+          "kept_fraction": 0.3555291319857313,
+          "kept_label_cer": 0.05495276997702323,
+          "bad_rejected": 0.9487179487179487
+        },
+        {
+          "threshold": 0.1,
+          "kept_fraction": 0.48513674197384066,
+          "kept_label_cer": 0.06401360231607003,
+          "bad_rejected": 0.9038461538461539
+        },
+        {
+          "threshold": 0.12,
+          "kept_fraction": 0.6076099881093936,
+          "kept_label_cer": 0.07111645182433908,
+          "bad_rejected": 0.8076923076923077
+        },
+        {
+          "threshold": 0.15,
+          "kept_fraction": 0.7455410225921522,
+          "kept_label_cer": 0.07788974510966212,
+          "bad_rejected": 0.6666666666666666
+        },
+        {
+          "threshold": 0.2,
+          "kept_fraction": 0.8953626634958383,
+          "kept_label_cer": 0.08700998845555388,
+          "bad_rejected": 0.358974358974359
+        },
+        {
+          "threshold": 0.3,
+          "kept_fraction": 0.9797859690844233,
+          "kept_label_cer": 0.09239092085146419,
+          "bad_rejected": 0.08974358974358974
+        }
+      ]
+    }
+  }
+}
